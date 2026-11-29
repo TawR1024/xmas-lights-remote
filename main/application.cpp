@@ -13,9 +13,14 @@ Application::Application() : tcpServer_(wifi_, garland_, 8080) {}
 
 void Application::init() {
   ESP_ERROR_CHECK(nvs_flash_init());
-  wifi_.init(wifi_credentials::ssid, wifi_credentials::password);
 
+  wifi_.init(wifi_credentials::ssid, wifi_credentials::password);
   wifi_.start();
+
+  if (!garland_.start()) {
+    ESP_LOGE(TAG, "Failed to start garland controller");
+    ESP_ERROR_CHECK(ESP_FAIL);
+  }
 
   if (!tcpServer_.start()) {
     ESP_LOGE(TAG, "Failed to start TCP server");

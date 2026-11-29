@@ -245,17 +245,27 @@ const char *TcpServer::handleCommand(const char *command) {
   }
 
   if (std::strcmp(command, "ON") == 0) {
-    controller_.turn_on();
-    return "OK\n";
+    GarlandReply reply{};
+    if (!controller_.execute(GarlandCommand::TurnOn, reply)) {
+      return "ERROR: controller unavailable\n";
+    }
+    return "ON\n";
   }
 
   if (std::strcmp(command, "OFF") == 0) {
-    controller_.turn_off();
-    return "OK\n";
+    GarlandReply reply{};
+    if (!controller_.execute(GarlandCommand::TurnOff, reply)) {
+      return "ERROR: controller unavailable\n";
+    }
+    return "OFF\n";
   }
 
   if (std::strcmp(command, "STATUS") == 0) {
-    return controller_.isOn() ? "ON\n" : "OFF\n";
+    GarlandReply reply{};
+    if (!controller_.execute(GarlandCommand::GetStatus, reply)) {
+      return "ERROR: controller unavailable\n";
+    }
+    return (reply.isOn ? "ON\n" : "OFF\n");
   }
 
   return "ERROR: unknown command\n";

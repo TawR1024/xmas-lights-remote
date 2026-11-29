@@ -1,11 +1,28 @@
 #pragma once
+#include "esp_event.h"
+enum class GarlandCommand {
+  TurnOn,
+  TurnOff,
+  GetStatus,
+};
+
+struct GarlandReply {
+  bool isOn;
+};
+
 class GarlandController final {
 public:
-  void turn_on();
-  void turn_off();
-
-  bool isOn() const;
+  bool start();
+  bool execute(GarlandCommand command, GarlandReply &reply);
 
 private:
+  static void taskEntry(void *arg);
+  void run();
+  void turn_on();
+  void turn_off();
+  bool isOn() const;
+
+  QueueHandle_t commands_ = nullptr;
+  QueueHandle_t relies_ = nullptr;
   bool state_ = false;
 };
