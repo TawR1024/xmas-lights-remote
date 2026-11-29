@@ -6,6 +6,7 @@
 #include "esp_log.h"
 #include "freertos/task.h"
 #include "nvs_flash.h"
+#include "wifi_credentials.local.hpp"
 
 static const char *TAG = "Application";
 
@@ -13,7 +14,7 @@ Application::Application() : tcpServer_(wifi_, garland_, 8080) {}
 
 void Application::init() {
   ESP_ERROR_CHECK(nvs_flash_init());
-  wifi_.init(SSID, Password);
+  wifi_.init(wifi_credentials::ssid, wifi_credentials::password);
 
   wifi_.start();
 

@@ -22,3 +22,5 @@
 
 .venv./
 venv/
+
+*.local.*pp
