@@ -1,0 +1,27 @@
+BasedOnStyle: Google
+Language: Cpp
+
+IndentWith: 4
+UseTab: Never
+TabWidth: 4
+
+BreakBeforeBraces: Allman
+AllowShortIfStatementOnASingleLine: false
+AllowShortForStatementOnASingleLine: false
+
+ColomnLimit: 120
+SpaceBeforeParents: Always
+SpaceInEmptyParentheses: false
+SpaceAfterCStyleCast: true
+
+SortIncludes: true
+IncludeCategories:
+  - Regex: '^<.*\.h>&'
+    Priority: 1
+  - Regex: "^<.*>"
+    Priority: 2
+  - Regex: ".*"
+    Priority: 3
+
+AllignConsecutiveDeclaration: true
+AllignConsecutiveAssigments: true
