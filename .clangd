@@ -1,0 +1,15 @@
+
+CompileFlags:
+  CompilationDatabase: build
+  Remove:
+    - -fstrict-volatile-bitfields
+    - -mlongcalls
+
+Index:
+  Background: Build
+
+Diagnostics:
+  UnusedIncludes: Strict
+
+Completion:
+  AllScopes: true

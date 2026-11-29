@@ -34,38 +34,39 @@ void TcpServer::taskEntry(void *arg) {
 }
 
 void TcpServer::run() {
-  while (true) {
+  while (!stopRequested_.load()) {
     if (!wifi_.waitConnected(pdMS_TO_TICKS(5000))) {
       continue;
     }
 
-    int listener = createListener();
-
-    if (listener < 0) {
-      vTaskDelay(pdMS_TO_TICKS(1000));
-      continue;
+    if (stopRequested_.load()) {
+      break;
     }
 
-    serve(listener);
+    {
+      SocketOwner listener = createListener();
+      if (listener.getFD() >= 0) {
+        serve(listener.getFD());
+      }
+    }
 
-    close(listener);
-
-    ESP_LOGI(TAG, "Listener closed");
-
-    vTaskDelay(pdMS_TO_TICKS(1000));
+    if (!stopRequested_.load()) {
+      vTaskDelay(pdMS_TO_TICKS(1000));
+    }
   }
 }
 
-int TcpServer::createListener() {
-  int listener = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-  if (listener < 0) {
+SocketOwner TcpServer::createListener() {
+  SocketOwner listener{socket(AF_INET, SOCK_STREAM, IPPROTO_TCP)};
+
+  if (listener.getFD() < 0) {
     ESP_LOGE(TAG, "socket failed %d", errno);
-    return -1;
+    return listener;
   }
 
   int reuse = 1;
-  if (setsockopt(listener, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse)) <
-      0) {
+  if (setsockopt(listener.getFD(), SOL_SOCKET, SO_REUSEADDR, &reuse,
+                 sizeof(reuse)) < 0) {
     ESP_LOGW(TAG, "SO_REUSEADDR failed: %d", errno);
   }
 
@@ -74,18 +75,17 @@ int TcpServer::createListener() {
   address.sin_port = htons(port_);
   address.sin_addr.s_addr = htonl(INADDR_ANY);
 
-  if (bind(listener, reinterpret_cast<sockaddr *>(&address), sizeof(address)
+  if (bind(listener.getFD(), reinterpret_cast<sockaddr *>(&address),
+           sizeof(address)
 
                ) > 0) {
     ESP_LOGE(TAG, "bind failed %d", errno);
-    close(listener);
-    return -1;
+    return SocketOwner{-1};
   }
 
-  if (listen(listener, 2) < 0) {
+  if (listen(listener.getFD(), 2) < 0) {
     ESP_LOGE(TAG, "listener failed: %d", errno);
-    close(listener);
-    return -1;
+    return SocketOwner{-1};
   }
 
   ESP_LOGI(TAG, "Listening on port %u", static_cast<unsigned>(port_));
@@ -94,7 +94,7 @@ int TcpServer::createListener() {
 }
 
 void TcpServer::serve(int listener) {
-  while (wifi_.isConnected()) {
+  while (wifi_.isConnected() && !stopRequested_.load()) {
     fd_set readSet;
     FD_ZERO(&readSet);
     FD_SET(listener, &readSet);
@@ -102,6 +102,11 @@ void TcpServer::serve(int listener) {
     timeout.tv_sec = 1;
 
     int ready = select(listener + 1, &readSet, nullptr, nullptr, &timeout);
+
+    if (stopRequested_.load() || !wifi_.isConnected()) {
+      break;
+    }
+
     if (ready == 0) {
       continue;
     }
@@ -116,20 +121,22 @@ void TcpServer::serve(int listener) {
     sockaddr_in peer{};
     socklen_t peerSize = sizeof(peer);
 
-    int client =
+    const int client =
         accept(listener, reinterpret_cast<sockaddr *>(&peer), &peerSize);
 
     if (client < 0) {
       ESP_LOGI(TAG, "accept failed: %d", errno);
-      break;
+      continue;
     }
 
-    ESP_LOGI(TAG, "Client connected: %s:%u", inet_ntoa(peer.sin_addr),
-             static_cast<unsigned>(ntohs(peer.sin_port)));
+    {
+      SocketOwner connection{client};
 
-    handleClient(client);
+      ESP_LOGI(TAG, "Client connected: %s:%u", inet_ntoa(peer.sin_addr),
+               static_cast<unsigned>(ntohs(peer.sin_port)));
 
-    close(client);
+      handleClient(connection.getFD());
+    } // socket arrea
 
     ESP_LOGI(TAG, "Client disconected, stack HWM %u",
              static_cast<unsigned>(uxTaskGetStackHighWaterMark(nullptr)));
@@ -160,6 +167,10 @@ void TcpServer::handleClient(int client) {
 
   while (wifi_.isConnected()) {
     int received = recv(client, buffer, sizeof(buffer), 0);
+
+    if (stopRequested_.load()) {
+      return;
+    }
 
     if (received == 0) {
       return;
@@ -194,7 +205,8 @@ void TcpServer::handleClient(int client) {
             return;
           }
         } else {
-          if (length > 0 && command[length - 1] == '\r') {
+          if (length > 0 &&
+              command[length - 1] == '\r') { // for windows bASED clients;
             --length;
           }
 
@@ -254,6 +266,9 @@ bool TcpServer::sendAll(int client, const char *data) {
   size_t offset = 0;
 
   while (offset < length) {
+    if (stopRequested_.load()) {
+      return false;
+    }
     int sent = send(client, data + offset, length - offset, 0);
 
     if (sent < 0 && errno == EINTR) {

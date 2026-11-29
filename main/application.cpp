@@ -1,7 +1,6 @@
 #pragma once
 
 #include "application.hpp"
-#include "common.hpp"
 
 #include "esp_log.h"
 #include "freertos/task.h"
