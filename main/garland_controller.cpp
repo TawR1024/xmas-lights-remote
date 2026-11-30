@@ -39,6 +39,10 @@ bool GarlandController::start() {
     return false;
   }
 
+  if (!relay_.start()) {
+    return false;
+  }
+
   commands_ = xQueueCreate(1, sizeof(GarlandCommand));
   if (commands_ == nullptr) {
     return false;
@@ -68,11 +72,20 @@ void GarlandController::taskEntry(void *arg) {
 }
 
 void GarlandController::turn_on() {
+  if (!relay_.turn_on()) {
+    ESP_LOGE(TAG, "Failed to turn on garland");
+    return;
+  }
+
   state_ = true;
   ESP_LOGI(TAG, "Garland turned on");
 }
 
 void GarlandController::turn_off() {
+  if (!relay_.turn_off()) {
+    ESP_LOGE(TAG, "Failed to turn off garland");
+    return;
+  }
   state_ = false;
   ESP_LOGI(TAG, "Garland turned off");
 }
